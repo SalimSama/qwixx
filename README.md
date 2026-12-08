@@ -30,4 +30,4 @@ The mode and the optional player name (top-left) are remembered in `localStorage
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs the tests and deploys the static site to GitHub Pages on every push to `master`. Requires the repo's Pages source to be set to **GitHub Actions** (Settings -> Pages).
+`.github/workflows/ci.yml` runs the tests on every push to any branch, and deploys the static site to GitHub Pages only from `master`. Requires the repo's Pages source to be set to **GitHub Actions** (Settings -> Pages).

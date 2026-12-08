@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +10,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }} # per branch, so a branch push never cancels a master deploy
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +28,7 @@ jobs:
 
   deploy:
     needs: test
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
