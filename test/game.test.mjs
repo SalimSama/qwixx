@@ -128,6 +128,10 @@ test('canMarkLock requires a crossed last number and five crosses', () => {
   for (const v of [2, 3, 4]) assert.equal(g.cross('red', v), true);
   g.cross('red', 12);
   assert.equal(g.canMarkLock('red'), false);
+  const four = new Game();
+  for (const v of [2, 3, 4, 5]) four.cross('red', v);
+  four.cross('red', 12);
+  assert.equal(four.canMarkLock('red'), false);
   const h = new Game();
   for (const v of [2, 3, 4, 5, 6]) h.cross('red', v);
   h.cross('red', 12);

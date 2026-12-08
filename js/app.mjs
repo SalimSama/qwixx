@@ -106,6 +106,7 @@ let mode = store.get(MODE_KEY) === 'dice' ? 'dice' : 'paper';
 let lang = store.get(LANG_KEY) === 'de' ? 'de' : 'en';
 let overUndo = null;
 let seenOver = false;
+let prevBest = null;
 let notice = null;
 const t = (key, ...args) => {
   const v = I18N[lang][key];
@@ -438,12 +439,14 @@ function shake(el) {
 
 function notifyGameOver() {
   if (!game.over) {
+    if (seenOver) store.set(HS_KEY, prevBest ?? '0'); // the end was undone, so its score doesn't count
     overUndo = null;
     seenOver = false;
     return;
   }
   if (seenOver) return;
   seenOver = true;
+  prevBest = store.get(HS_KEY);
   const s = game.score();
   const best = Math.max(Number(store.get(HS_KEY) || 0), s.total);
   store.set(HS_KEY, String(best));
@@ -466,6 +469,7 @@ function undoGameOver() {
   else if (u.kind === 'closed' && game.closed.has(u.color)) game.toggleClosed(u.color);
   else if (u.kind === 'penalty' && game.penalties > 0) game.removePenalty();
   Object.assign(turn, u.turn);
+  store.set(HS_KEY, prevBest ?? '0');
   seenOver = false;
   notice = t('moveUndone');
   overlay.hidden = true;

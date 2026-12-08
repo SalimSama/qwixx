@@ -62,7 +62,8 @@ export class Game {
   canMarkLock(color) {
     if (!ROWS[color]) return false;
     if ((this.over && this.strict) || this.locked.has(color) || this.closed.has(color)) return false;
-    return this.crossed[color].has(LAST) && this.countInRow(color) >= CROSSES_TO_LOCK;
+    // five crosses before the last number, so the last one doesn't count toward them
+    return this.crossed[color].has(LAST) && this.countInRow(color) > CROSSES_TO_LOCK;
   }
 
   markLock(color) {
