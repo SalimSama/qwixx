@@ -1,4 +1,4 @@
-import { Game, Turn, ROWS, COLORS } from './game.mjs';
+import { Game, Turn, ROWS, COLORS, MAX_PENALTIES } from './game.mjs';
 
 const HS_KEY = 'qwixx_highscore';
 const NAME_KEY = 'qwixx_name';
@@ -134,7 +134,7 @@ function boardHTML() {
     html += '</div>';
   }
   html += '<div class="row penalties">';
-  for (let i = 0; i < 4; i++) html += `<div class="failure" data-penalty="${i}" title="${t('penaltyHint')}">X</div>`;
+  for (let i = 0; i < MAX_PENALTIES; i++) html += `<div class="failure" data-penalty="${i}" title="${t('penaltyHint')}">X</div>`;
   html += `<div class="penalties-info"><span data-penalty-label>${t('penaltiesLabel')}</span><span class="total-label">${t('total')}</span></div><div class="total-value" data-total>0</div>`;
   html += '</div>';
   return html;

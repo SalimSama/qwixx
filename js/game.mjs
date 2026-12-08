@@ -159,7 +159,7 @@ export class Turn {
     this.rng = rng;
     this.white1 = 0;
     this.white2 = 0;
-    this.colors = { red: 0, yellow: 0, green: 0, blue: 0 };
+    this.colors = Object.fromEntries(COLORS.map((c) => [c, 0]));
     this.phase = 'idle';
     this.whiteUsed = false;
     this.coloredUsed = false;
