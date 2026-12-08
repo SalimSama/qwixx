@@ -176,10 +176,6 @@ function isValidTarget(color, value) {
   return false;
 }
 
-function isValidLock(color) {
-  return game.canMarkLock(color);
-}
-
 function renderBoard() {
   for (const color of COLORS) {
     const rowEl = board.querySelector(`.row[data-color="${color}"]`);
@@ -195,7 +191,7 @@ function renderBoard() {
     }
     const lockEl = lockCells[color];
     lockEl.classList.toggle('crossed', game.locked.has(color));
-    lockEl.classList.toggle('valid', isValidLock(color));
+    lockEl.classList.toggle('valid', game.canMarkLock(color));
     closedEls[color].checked = game.closed.has(color);
     scoreEls[color].textContent = game.rowScore(color);
   }
@@ -326,22 +322,11 @@ function doNext() {
   }
 }
 
-function passiveCross(color, value) {
-  if (!game.cross(color, value)) return false;
-  if (game.over) {
-    turn.phase = 'idle';
-    endGame();
-  } else {
-    render();
-  }
-  return true;
-}
-
 function onCellClick(color, value, el) {
   if (game.over) return;
   if (turn.phase === 'idle') {
-    if (passiveCross(color, value)) return;
-    shake(el);
+    if (game.cross(color, value)) render();
+    else shake(el);
     return;
   }
   if (turn.phase === 'white' && value === turn.whiteValue() && turn.crossWhite(game, color)) {
@@ -493,7 +478,6 @@ function showDialog(title, body, showUndo = false) {
 function newGame() {
   game = new Game();
   turn = new Turn();
-  game.strict = mode === 'dice';
   overUndo = null;
   seenOver = false;
   notice = null;
