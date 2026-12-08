@@ -395,10 +395,6 @@ body {
   justify-content: center;
 }
 
-.overlay[hidden] {
-  display: none;
-}
-
 .dialog {
   background: #fff;
   border-radius: 10px;
@@ -444,8 +440,6 @@ body {
 /* Mobile: fullscreen compact layout */
 @media (max-width: 620px) {
   :root {
-    --header-h: 44px;
-    --controlbar-h: 52px;
     --dice-h: 40px;
     --footer-h: 44px;
     --gap: 10px;
@@ -481,7 +475,6 @@ body {
   .topbar,
   .controlbar {
     margin: 0;
-    gap: var(--gap);
   }
 
   .name-input {
@@ -503,7 +496,6 @@ body {
 
   .controlbar .actions {
     flex: 1;
-    gap: var(--gap);
   }
 
   .controlbar .btn {
@@ -536,9 +528,7 @@ body {
   .row.penalties {
     grid-column: 1 / -1;
     grid-row: 2;
-    grid-template-columns: repeat(4, var(--side)) 1fr var(--side);
     grid-template-rows: auto;
-    align-items: center;
   }
 
   /* Number fields: flexible rows, centred content */
@@ -597,7 +587,6 @@ body {
   .dices {
     height: 100%;
     margin: 0;
-    gap: var(--gap);
     justify-content: center;
     align-items: center;
     width: 100%;
