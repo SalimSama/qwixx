@@ -38,6 +38,7 @@ const I18N = {
     finalScore: (who, total, best) => `${who}Final score: ${total}. Best score: ${best}.`,
     bestScore: (best) => `Best score: ${best}.`,
     switchLang: 'Switch to German',
+    colorNames: { red: 'red', yellow: 'yellow', green: 'green', blue: 'blue' },
   },
   de: {
     namePlaceholder: 'Dein Name (optional)',
@@ -70,6 +71,7 @@ const I18N = {
     finalScore: (who, total, best) => `${who}Endstand: ${total} Punkte. Bestwert: ${best}.`,
     bestScore: (best) => `Bestwert: ${best}.`,
     switchLang: 'Switch to English',
+    colorNames: { red: 'Rot', yellow: 'Gelb', green: 'Grün', blue: 'Blau' },
   },
 };
 
@@ -268,7 +270,8 @@ function renderStatus() {
     statusEl.textContent = t('statusWhite', turn.white1, turn.white2, turn.whiteValue());
   } else {
     const options = COLORS
-      .map((c) => `${c}: ${turn.coloredValues(c).join(', ')}`)
+      .filter((c) => !game.locked.has(c) && !game.closed.has(c)) // their dice are out of the game
+      .map((c) => `${t('colorNames')[c]}: ${turn.coloredValues(c).join(', ')}`)
       .filter((s) => !s.endsWith(': '))
       .join('  ·  ');
     statusEl.textContent = t('statusColored', options);
@@ -415,10 +418,14 @@ function onPenaltyClick(el) {
 }
 
 function onClosedToggle(color, el) {
-  if (mode === 'dice' && game.over) return;
+  if (mode === 'dice' && game.over) {
+    el.checked = game.closed.has(color); // the browser already flipped it
+    return;
+  }
   armUndo('closed', color);
   if (!game.toggleClosed(color)) {
     overUndo = null;
+    el.checked = game.closed.has(color);
     shake(el);
     return;
   }
