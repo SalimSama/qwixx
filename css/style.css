@@ -182,10 +182,10 @@ body {
   background-size: 26px 26px;
 }
 
-.row.red .field.lock-field { background-image: url("../img/red_lock.png"); }
-.row.yellow .field.lock-field { background-image: url("../img/yellow_lock.png"); }
-.row.green .field.lock-field { background-image: url("../img/green_lock.png"); }
-.row.blue .field.lock-field { background-image: url("../img/blue_lock.png"); }
+.row.red .field.lock-field { background-image: url("../img/red_lock.svg"); }
+.row.yellow .field.lock-field { background-image: url("../img/yellow_lock.svg"); }
+.row.green .field.lock-field { background-image: url("../img/green_lock.svg"); }
+.row.blue .field.lock-field { background-image: url("../img/blue_lock.svg"); }
 
 .row .rowscore {
   height: var(--field-h);
@@ -227,7 +227,7 @@ body {
   border-color: #999;
 }
 .row.locked .field.lock-field {
-  background-image: url("../img/black_lock.png");
+  background-image: url("../img/black_lock.svg");
   background-color: #eee;
 }
 
