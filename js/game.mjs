@@ -1,132 +1,79 @@
-export const ROWS = {
-  red:    { values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], lock: 12 },
-  yellow: { values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], lock: 12 },
-  green:  { values: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], lock: 2 },
-  blue:   { values: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], lock: 2 },
-};
-
+const UP = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const DOWN = [...UP].reverse();
+export const ROWS = { red: { values: UP }, yellow: { values: UP }, green: { values: DOWN }, blue: { values: DOWN } };
 export const COLORS = Object.keys(ROWS);
 export const MAX_PENALTIES = 4;
-export const CROSSES_TO_LOCK = 5;
-export const PENALTY_POINTS = 5;
-const LAST = ROWS.red.values.length - 1;
+const LAST = UP.length - 1;
 
 export class Game {
-  constructor() {
-    this.crossed = Object.fromEntries(COLORS.map((c) => [c, new Set()]));
-    this.locked = new Set();
-    this.closed = new Set();
-    this.penalties = 0;
-    this.over = false;
-    this.strict = true;
-  }
+  crossed = Object.fromEntries(COLORS.map((c) => [c, new Set()]));
+  locked = new Set();
+  closed = new Set();
+  penalties = 0;
+  over = false;
+  strict = true;
 
   refreshOver() {
-    const closedRows = new Set([...this.locked, ...this.closed]);
-    this.over = closedRows.size >= 2 || this.penalties >= MAX_PENALTIES;
-    return this.over;
+    return (this.over = new Set([...this.locked, ...this.closed]).size >= 2 || this.penalties >= MAX_PENALTIES);
   }
 
-  indexOf(color, value) {
-    return ROWS[color].values.indexOf(value);
+  // apply a change, then recompute the end of the game
+  change(fn) {
+    fn();
+    this.refreshOver();
+    return true;
   }
 
-  countInRow(color) {
-    return this.crossed[color].size;
-  }
-
-  isCrossed(color, index) {
-    return this.crossed[color].has(index);
-  }
+  indexOf(color, value) { return ROWS[color].values.indexOf(value); }
+  countInRow(color) { return this.crossed[color].size; }
+  isCrossed(color, index) { return this.crossed[color].has(index); }
+  rightmost(color) { return Math.max(-1, ...this.crossed[color]); }
+  isOpen(color) { return !(this.over && this.strict) && !this.locked.has(color) && !this.closed.has(color); }
 
   canCross(color, value) {
-    if ((this.over && this.strict) || this.locked.has(color) || this.closed.has(color)) return false;
-    const i = this.indexOf(color, value);
-    if (i < 0 || this.crossed[color].has(i)) return false;
-    for (const j of this.crossed[color]) {
-      if (j > i) return false;
-    }
-    return true;
+    return this.isOpen(color) && this.indexOf(color, value) > this.rightmost(color);
   }
 
   canUncross(color, value) {
     const i = this.indexOf(color, value);
-    if (i < 0 || !this.crossed[color].has(i)) return false;
-    if (this.closed.has(color)) return false;
-    for (const j of this.crossed[color]) {
-      if (j > i) return false;
-    }
-    return true;
+    return i >= 0 && i === this.rightmost(color) && !this.closed.has(color);
   }
 
+  // five crosses before the last number, so the last one doesn't count toward them
   canMarkLock(color) {
-    if (!ROWS[color]) return false;
-    if ((this.over && this.strict) || this.locked.has(color) || this.closed.has(color)) return false;
-    // five crosses before the last number, so the last one doesn't count toward them
-    return this.crossed[color].has(LAST) && this.countInRow(color) > CROSSES_TO_LOCK;
+    return Boolean(ROWS[color]) && this.isOpen(color) && this.isCrossed(color, LAST) && this.countInRow(color) > 5;
   }
 
-  markLock(color) {
-    if (!this.canMarkLock(color)) return false;
-    this.locked.add(color);
-    this.refreshOver();
-    return true;
-  }
+  markLock(color) { return this.canMarkLock(color) && this.change(() => this.locked.add(color)); }
 
   unmarkLock(color) {
-    if (!ROWS[color]) return false;
-    if (!this.locked.has(color) || this.closed.has(color)) return false;
-    this.locked.delete(color);
-    this.refreshOver();
-    return true;
+    return this.locked.has(color) && !this.closed.has(color) && this.change(() => this.locked.delete(color));
   }
 
   cross(color, value) {
-    if (!this.canCross(color, value)) return false;
-    const i = this.indexOf(color, value);
-    this.crossed[color].add(i);
-    return true;
+    return this.canCross(color, value) && this.change(() => this.crossed[color].add(this.indexOf(color, value)));
   }
 
   uncross(color, value) {
-    if (!this.canUncross(color, value)) return false;
     const i = this.indexOf(color, value);
-    this.crossed[color].delete(i);
-    if (i === LAST) this.locked.delete(color);
-    this.refreshOver();
-    return true;
+    return this.canUncross(color, value) && this.change(() => {
+      this.crossed[color].delete(i);
+      if (i === LAST) this.locked.delete(color);
+    });
   }
 
   addPenalty() {
-    if (this.over && this.strict) return false;
-    if (this.penalties >= MAX_PENALTIES) return false;
-    this.penalties += 1;
-    this.refreshOver();
-    return true;
+    return !(this.over && this.strict) && this.penalties < MAX_PENALTIES && this.change(() => this.penalties++);
   }
 
-  removePenalty() {
-    if (this.penalties <= 0) return false;
-    this.penalties -= 1;
-    this.refreshOver();
-    return true;
-  }
+  removePenalty() { return this.penalties > 0 && this.change(() => this.penalties--); }
 
   toggleClosed(color) {
-    if (!ROWS[color]) return false;
-    if (this.closed.has(color)) {
-      this.closed.delete(color);
-    } else {
-      if (this.locked.has(color)) return false;
-      this.closed.add(color);
-    }
-    this.refreshOver();
-    return true;
+    if (!ROWS[color] || (this.locked.has(color) && !this.closed.has(color))) return false;
+    return this.change(() => (this.closed.has(color) ? this.closed.delete(color) : this.closed.add(color)));
   }
 
-  rowCount(color) {
-    return this.countInRow(color) + (this.locked.has(color) ? 1 : 0);
-  }
+  rowCount(color) { return this.countInRow(color) + (this.locked.has(color) ? 1 : 0); }
 
   rowScore(color) {
     const n = this.rowCount(color);
@@ -135,83 +82,58 @@ export class Game {
 
   score() {
     const rows = Object.fromEntries(COLORS.map((c) => [c, this.rowScore(c)]));
-    const total = COLORS.reduce((s, c) => s + rows[c], 0) - PENALTY_POINTS * this.penalties;
-    return { rows, penalties: this.penalties, total };
+    return { rows, penalties: this.penalties, total: COLORS.reduce((s, c) => s + rows[c], 0) - 5 * this.penalties };
   }
 
   skippedIndexes(color) {
-    let max = -1;
-    for (const j of this.crossed[color]) {
-      if (j <= LAST && j > max) max = j;
-    }
-    const skipped = [];
-    for (let i = 0; i < LAST; i++) {
-      if (!this.crossed[color].has(i) && i < max) skipped.push(i);
-    }
-    return skipped;
+    const max = this.rightmost(color);
+    return [...Array(LAST).keys()].filter((i) => i < max && !this.isCrossed(color, i));
   }
 }
 
-const roll1 = (rng) => 1 + Math.floor(rng() * 6);
-
 export class Turn {
-  constructor(rng = Math.random) {
-    this.rng = rng;
-    this.white1 = 0;
-    this.white2 = 0;
-    this.colors = Object.fromEntries(COLORS.map((c) => [c, 0]));
-    this.phase = 'idle';
-    this.whiteUsed = false;
-    this.coloredUsed = false;
-    this.crosses = 0;
-  }
+  white1 = 0;
+  white2 = 0;
+  colors = Object.fromEntries(COLORS.map((c) => [c, 0]));
+  phase = 'idle';
+  crosses = 0;
+
+  constructor(rng = Math.random) { this.rng = rng; }
 
   roll() {
-    this.white1 = roll1(this.rng);
-    this.white2 = roll1(this.rng);
-    for (const c of COLORS) this.colors[c] = roll1(this.rng);
+    const die = () => 1 + Math.floor(this.rng() * 6);
+    this.white1 = die();
+    this.white2 = die();
+    for (const c of COLORS) this.colors[c] = die();
     this.phase = 'white';
-    this.whiteUsed = false;
-    this.coloredUsed = false;
     this.crosses = 0;
     return this;
   }
 
-  whiteValue() {
-    return this.white1 + this.white2;
-  }
+  whiteValue() { return this.white1 + this.white2; }
 
   coloredValues(color) {
     const v = this.colors[color];
-    if (v === 0) return [];
-    return [...new Set([v + this.white1, v + this.white2])].sort((a, b) => a - b);
+    return v ? [...new Set([v + this.white1, v + this.white2])].sort((a, b) => a - b) : [];
   }
 
   whiteTarget(game, color) {
-    if (this.phase !== 'white' || this.whiteUsed) return null;
-    const v = this.whiteValue();
-    return game.canCross(color, v) ? v : null;
+    return this.phase === 'white' && game.canCross(color, this.whiteValue()) ? this.whiteValue() : null;
   }
 
   coloredTargets(game, color) {
-    if (this.phase !== 'colored' || this.coloredUsed) return [];
-    return this.coloredValues(color).filter((v) => game.canCross(color, v));
+    return this.phase === 'colored' ? this.coloredValues(color).filter((v) => game.canCross(color, v)) : [];
   }
 
   crossWhite(game, color) {
-    if (this.phase !== 'white' || this.whiteUsed) return false;
-    if (!game.cross(color, this.whiteValue())) return false;
-    this.whiteUsed = true;
+    if (this.phase !== 'white' || !game.cross(color, this.whiteValue())) return false;
     this.crosses += 1;
     this.phase = 'colored';
     return true;
   }
 
   crossColored(game, color, value) {
-    if (this.phase !== 'colored' || this.coloredUsed) return false;
-    if (!this.coloredValues(color).includes(value)) return false;
-    if (!game.cross(color, value)) return false;
-    this.coloredUsed = true;
+    if (this.phase !== 'colored' || !this.coloredValues(color).includes(value) || !game.cross(color, value)) return false;
     this.crosses += 1;
     this.phase = 'done';
     return true;

@@ -1,14 +1,10 @@
 import { Game, Turn, ROWS, COLORS, MAX_PENALTIES } from './game.mjs';
 
-const HS_KEY = 'qwixx_highscore';
-const NAME_KEY = 'qwixx_name';
-const MODE_KEY = 'qwixx_mode';
-const LANG_KEY = 'qwixx_lang';
-const DICE_IDS = ['w1', 'w2', 'red', 'yellow', 'green', 'blue'];
-
 const I18N = {
   en: {
     namePlaceholder: 'Your name (optional)',
+    langBtn: 'DE',
+    switchLang: 'Switch to German',
     modePaper: 'Paper',
     modeDice: 'Dice',
     roll: 'Roll',
@@ -18,8 +14,7 @@ const I18N = {
     statusIdle: "Tap a number to cross another player's white roll, or tap the dice (or Roll) for your turn.",
     statusWhite: (w1, w2, sum) =>
       `White dice ${w1} + ${w2} = ${sum}. Tap a highlighted number in any row to cross it, or skip.`,
-    statusColored: (options) =>
-      `Colored action — ${options}. Tap a highlighted number, or end your turn.`,
+    statusColored: (options) => `Colored action — ${options}. Tap a highlighted number, or end your turn.`,
     gameOver: 'Game over!',
     noCross: 'No number crossed this turn — one penalty box marked.',
     penaltiesLabel: 'Misses',
@@ -28,7 +23,6 @@ const I18N = {
     total: 'Total',
     closedByOther: 'Closed by another player',
     highscoreTitle: 'Highscore',
-    newGameTitle: 'New game',
     gameOverTitle: 'Game over',
     ok: 'OK',
     newGame: 'New game',
@@ -37,11 +31,12 @@ const I18N = {
     endScore: (who, total, best) => `Game over — ${who}score ${total}. Best score: ${best}.`,
     finalScore: (who, total, best) => `${who}Final score: ${total}. Best score: ${best}.`,
     bestScore: (best) => `Best score: ${best}.`,
-    switchLang: 'Switch to German',
     colorNames: { red: 'red', yellow: 'yellow', green: 'green', blue: 'blue' },
   },
   de: {
     namePlaceholder: 'Dein Name (optional)',
+    langBtn: 'EN',
+    switchLang: 'Switch to English',
     modePaper: 'Papier',
     modeDice: 'Würfel',
     roll: 'Würfeln',
@@ -51,8 +46,7 @@ const I18N = {
     statusIdle: 'Tippe auf eine Zahl, um den weißen Wurf eines Mitspielers anzukreuzen, oder würfle für deinen eigenen Zug.',
     statusWhite: (w1, w2, sum) =>
       `Weiße Würfel ${w1} + ${w2} = ${sum}. Tippe auf eine markierte Zahl in einer beliebigen Reihe, um sie anzukreuzen, oder überspringe sie.`,
-    statusColored: (options) =>
-      `Farbaktion — ${options}. Tippe auf eine markierte Zahl oder beende deinen Zug.`,
+    statusColored: (options) => `Farbaktion — ${options}. Tippe auf eine markierte Zahl oder beende deinen Zug.`,
     gameOver: 'Spiel beendet!',
     noCross: 'Keine Zahl angekreuzt — ein Minusfeld wurde markiert.',
     penaltiesLabel: 'Fehlwürfe',
@@ -61,7 +55,6 @@ const I18N = {
     total: 'Gesamt',
     closedByOther: 'Von einem anderen Spieler geschlossen',
     highscoreTitle: 'Bestwert',
-    newGameTitle: 'Neues Spiel',
     gameOverTitle: 'Spiel beendet',
     ok: 'OK',
     newGame: 'Neues Spiel',
@@ -70,364 +63,118 @@ const I18N = {
     endScore: (who, total, best) => `Spiel beendet — ${who}${total} Punkte. Bestwert: ${best}.`,
     finalScore: (who, total, best) => `${who}Endstand: ${total} Punkte. Bestwert: ${best}.`,
     bestScore: (best) => `Bestwert: ${best}.`,
-    switchLang: 'Switch to English',
     colorNames: { red: 'Rot', yellow: 'Gelb', green: 'Grün', blue: 'Blau' },
   },
 };
 
 const $ = (sel) => document.querySelector(sel);
-const board = $('#board');
-const dicesEl = $('#dices');
-const statusEl = $('#status');
-const rollBtn = $('#rollBtn');
-const nextBtn = $('#nextBtn');
-const newBtn = $('#newBtn');
-const highscoreBtn = $('#highscoreBtn');
-const nameInput = $('#name');
-const modeToggle = $('#modeToggle');
-const overlay = $('#overlay');
-const dialogTitle = $('#dialogTitle');
-const dialogBody = $('#dialogBody');
-const dialogOk = $('#dialogOk');
-const dialogNew = $('#dialogNew');
-const dialogUndo = $('#dialogUndo');
-const langBtn = $('#langBtn');
-
+const $$ = (sel) => document.querySelectorAll(sel);
+const [board, dicesEl, statusEl, rollBtn, nextBtn, nameInput, overlay] =
+  ['#board', '#dices', '#status', '#rollBtn', '#nextBtn', '#name', '#overlay'].map($);
+const HS_KEY = 'qwixx_highscore';
 const store = {
-  get: (k) => {
-    try { return localStorage.getItem(k); } catch { return null; }
-  },
-  set: (k, v) => {
-    try { localStorage.setItem(k, v); } catch { /* no storage */ }
-  },
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* no storage */ } },
 };
 
-let game;
-let turn;
-let mode = store.get(MODE_KEY) === 'dice' ? 'dice' : 'paper';
-let lang = store.get(LANG_KEY) === 'de' ? 'de' : 'en';
-let overUndo = null;
-let seenOver = false;
-let prevBest = null;
-let notice = null;
+let game, turn, overUndo, seenOver, prevBest, notice;
+let mode = store.get('qwixx_mode') === 'dice' ? 'dice' : 'paper';
+let lang = store.get('qwixx_lang') === 'de' ? 'de' : 'en';
 const t = (key, ...args) => {
   const v = I18N[lang][key];
   return typeof v === 'function' ? v(...args) : v;
 };
-const cells = {};
-const lockCells = {};
-const closedEls = {};
-const scoreEls = {};
-const penaltyEls = [];
-const diceEls = {};
 
-function boardHTML() {
-  let html = '';
-  for (const color of COLORS) {
-    html += `<div class="row ${color}" data-color="${color}">`;
-    for (const v of ROWS[color].values) {
-      html += `<div class="field" data-color="${color}" data-value="${v}">${v}<span class="cross">X</span></div>`;
-    }
-    html += `<div class="field lock-field" data-color="${color}" data-lock="1"><span class="cross">X</span></div>`;
-    html += `<div class="rowscore" data-score="${color}">0</div>`;
-    html += `<label class="closed-check" title="${t('closedByOther')}"><input type="checkbox" data-closed="${color}"></label>`;
-    html += '</div>';
-  }
-  html += '<div class="row penalties">';
-  for (let i = 0; i < MAX_PENALTIES; i++) html += `<div class="failure" data-penalty="${i}" title="${t('penaltyHint')}">X</div>`;
-  html += `<div class="penalties-info"><span data-penalty-label>${t('penaltiesLabel')}</span><span class="total-label">${t('total')}</span></div><div class="total-value" data-total>0</div>`;
-  html += '</div>';
-  return html;
-}
+board.innerHTML = COLORS.map((c) => `<div class="row ${c}" data-color="${c}">${ROWS[c].values
+  .map((v) => `<div class="field" data-value="${v}">${v}<span class="cross">X</span></div>`).join('')
+}<div class="field lock-field"><span class="cross">X</span></div><div class="rowscore">0</div>`
+  + `<label class="closed-check" data-title="closedByOther"><input type="checkbox"></label></div>`).join('')
+  + `<div class="row penalties">${'<div class="failure" data-title="penaltyHint">X</div>'.repeat(MAX_PENALTIES)}`
+  + '<div class="penalties-info"><span data-t="penaltiesLabel"></span><span class="total-label" data-t="total"></span></div>'
+  + '<div class="total-value">0</div></div>';
+dicesEl.innerHTML = `<div class="dice">${[...Array(9)].map((_, i) => `<span class="dot d${i + 1}"></span>`).join('')}</div>`.repeat(6);
 
-function buildBoard() {
-  board.innerHTML = boardHTML();
-  for (const color of COLORS) {
-    const rowEl = board.querySelector(`.row[data-color="${color}"]`);
-    cells[color] = new Map();
-    rowEl.querySelectorAll('.field[data-value]').forEach((el) => {
-      cells[color].set(Number(el.dataset.value), el);
-    });
-    lockCells[color] = rowEl.querySelector('.field.lock-field');
-    closedEls[color] = rowEl.querySelector('input[data-closed]');
-    scoreEls[color] = rowEl.querySelector('.rowscore');
-  }
-  penaltyEls.push(...board.querySelectorAll('.failure[data-penalty]'));
-}
-
-function buildDice() {
-  dicesEl.innerHTML = '';
-  for (const id of DICE_IDS) {
-    const el = document.createElement('div');
-    el.className = 'dice';
-    for (let i = 1; i <= 9; i++) el.insertAdjacentHTML('beforeend', `<span class="dot d${i}"></span>`);
-    dicesEl.appendChild(el);
-    diceEls[id] = el;
-  }
-}
-
-const isWhite = (id) => id === 'w1' || id === 'w2';
-const dieValue = (id) => (isWhite(id) ? (id === 'w1' ? turn.white1 : turn.white2) : turn.colors[id]);
-
-function isValidTarget(color, value) {
-  if (game.over) return false;
-  if (turn.phase === 'white') return turn.whiteTarget(game, color) === value;
-  if (turn.phase === 'colored') return turn.coloredTargets(game, color).includes(value);
-  return false;
-}
-
-function renderBoard() {
-  for (const color of COLORS) {
-    const rowEl = board.querySelector(`.row[data-color="${color}"]`);
-    rowEl.classList.toggle('locked', game.locked.has(color));
-    rowEl.classList.toggle('closed', game.closed.has(color));
-    const skipped = game.skippedIndexes(color);
-    for (const v of ROWS[color].values) {
-      const el = cells[color].get(v);
-      const i = game.indexOf(color, v);
-      el.classList.toggle('crossed', game.isCrossed(color, i));
-      el.classList.toggle('dead', skipped.includes(i));
-      el.classList.toggle('valid', isValidTarget(color, v));
-    }
-    const lockEl = lockCells[color];
-    lockEl.classList.toggle('crossed', game.locked.has(color));
-    lockEl.classList.toggle('valid', game.canMarkLock(color));
-    closedEls[color].checked = game.closed.has(color);
-    scoreEls[color].textContent = game.rowScore(color);
-  }
-  penaltyEls.forEach((el, i) => el.classList.toggle('crossed', i < game.penalties));
-  $('[data-total]').textContent = game.score().total;
-}
-
-function renderDice() {
-  for (const id of DICE_IDS) {
-    const el = diceEls[id];
-    const removed = !isWhite(id) && (game.locked.has(id) || game.closed.has(id));
-    const value = removed || turn.phase === 'idle' ? 0 : dieValue(id);
-    el.className = `dice ${isWhite(id) ? 'white' : id}${value ? ` d${value}` : ''}${removed ? ' removed' : ''}`;
-  }
-}
-
-function applyLang() {
-  document.documentElement.lang = lang;
-  langBtn.textContent = lang === 'en' ? 'DE' : 'EN';
-  langBtn.title = t('switchLang');
-  nameInput.placeholder = t('namePlaceholder');
-  rollBtn.textContent = t('roll');
-  for (const btn of modeToggle.querySelectorAll('.mode-btn')) {
-    btn.textContent = t(btn.dataset.mode === 'paper' ? 'modePaper' : 'modeDice');
-  }
-  highscoreBtn.title = t('highscoreTitle');
-  newBtn.title = t('newGameTitle');
-  dialogTitle.textContent = t('gameOverTitle');
-  dialogOk.textContent = t('ok');
-  dialogNew.textContent = t('newGame');
-  dialogUndo.textContent = t('undo');
-  const total = board.querySelector('.total-label');
-  if (total) total.textContent = t('total');
-  const penaltyLabel = board.querySelector('[data-penalty-label]');
-  if (penaltyLabel) penaltyLabel.textContent = t('penaltiesLabel');
-  for (const failure of board.querySelectorAll('.failure')) {
-    failure.title = t('penaltyHint');
-  }
-  for (const label of board.querySelectorAll('.closed-check')) {
-    label.title = t('closedByOther');
-  }
-}
-
-function renderMode() {
-  document.body.classList.toggle('paper-mode', mode === 'paper');
-  for (const btn of modeToggle.querySelectorAll('.mode-btn')) {
-    btn.classList.toggle('active', btn.dataset.mode === mode);
-  }
-  dicesEl.hidden = mode === 'paper';
-  game.strict = mode === 'dice';
-  if (mode === 'paper') turn.phase = 'idle';
-}
-
-function renderStatus() {
-  const msg = notice;
-  notice = null;
-  if (mode === 'paper') {
-    statusEl.textContent = msg || t('statusPaper');
-    rollBtn.hidden = true;
-    nextBtn.hidden = true;
-    return;
-  }
-  rollBtn.hidden = false;
-  rollBtn.disabled = game.over || turn.phase !== 'idle';
-  if (msg) {
-    statusEl.textContent = msg;
-  } else if (game.over) {
-    statusEl.textContent = t('gameOver');
-  } else if (turn.phase === 'idle') {
-    statusEl.textContent = t('statusIdle');
-  } else if (turn.phase === 'white') {
-    statusEl.textContent = t('statusWhite', turn.white1, turn.white2, turn.whiteValue());
-  } else {
-    const options = COLORS
-      .filter((c) => !game.locked.has(c) && !game.closed.has(c)) // their dice are out of the game
-      .map((c) => `${t('colorNames')[c]}: ${turn.coloredValues(c).join(', ')}`)
-      .filter((s) => !s.endsWith(': '))
-      .join('  ·  ');
-    statusEl.textContent = t('statusColored', options);
-  }
-  if (turn.phase === 'white') {
-    nextBtn.hidden = false;
-    nextBtn.textContent = t('skipWhite');
-  } else if (turn.phase === 'colored' || turn.phase === 'done') {
-    nextBtn.hidden = false;
-    nextBtn.textContent = t('endTurnBtn');
-  } else {
-    nextBtn.hidden = true;
-  }
+function statusText() {
+  if (mode === 'paper') return t('statusPaper');
+  if (game.over) return t('gameOver');
+  if (turn.phase === 'idle') return t('statusIdle');
+  if (turn.phase === 'white') return t('statusWhite', turn.white1, turn.white2, turn.whiteValue());
+  return t('statusColored', COLORS
+    .filter((c) => !game.locked.has(c) && !game.closed.has(c)) // their dice are out of the game
+    .map((c) => `${t('colorNames')[c]}: ${turn.coloredValues(c).join(', ')}`)
+    .join('  ·  '));
 }
 
 function render() {
-  applyLang();
-  renderMode();
-  renderBoard();
-  renderDice();
-  renderStatus();
-}
+  document.documentElement.lang = lang;
+  for (const el of $$('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const el of $$('[data-title]')) el.title = t(el.dataset.title);
+  nameInput.placeholder = t('namePlaceholder');
 
-function doRoll() {
-  if (game.over || turn.phase !== 'idle') return;
-  turn.roll();
-  render();
-}
+  const dice = mode === 'dice';
+  document.body.classList.toggle('paper-mode', !dice);
+  for (const btn of $$('.mode-btn')) btn.classList.toggle('active', btn.dataset.mode === mode);
+  dicesEl.hidden = !dice;
+  game.strict = dice;
+  if (!dice) turn.phase = 'idle';
 
-function armUndo(kind, color) {
-  overUndo = { kind, color, turn: { ...turn } };
-}
+  for (const row of $$('[data-color]')) {
+    const c = row.dataset.color;
+    const skipped = game.skippedIndexes(c);
+    row.classList.toggle('locked', game.locked.has(c));
+    row.classList.toggle('closed', game.closed.has(c));
+    row.querySelectorAll('[data-value]').forEach((el, i) => {
+      const v = Number(el.dataset.value);
+      el.classList.toggle('crossed', game.isCrossed(c, i));
+      el.classList.toggle('dead', skipped.includes(i));
+      el.classList.toggle('valid', !game.over && (turn.whiteTarget(game, c) === v || turn.coloredTargets(game, c).includes(v)));
+    });
+    const lock = row.querySelector('.lock-field');
+    lock.classList.toggle('crossed', game.locked.has(c));
+    lock.classList.toggle('valid', game.canMarkLock(c));
+    row.querySelector('input').checked = game.closed.has(c);
+    row.querySelector('.rowscore').textContent = game.rowScore(c);
+  }
+  $$('.failure').forEach((el, i) => el.classList.toggle('crossed', i < game.penalties));
+  $('.total-value').textContent = game.score().total;
 
-function endTurn() {
-  armUndo('penalty');
-  const penalized = turn.finish(game);
-  notice = penalized ? t('noCross') : t('turnEnded');
-  if (game.over) {
-    endGame();
-    return;
-  }
-  overUndo = null;
-  render();
-}
+  const values = [turn.white1, turn.white2, ...COLORS.map((c) => turn.colors[c])];
+  ['white', 'white', ...COLORS].forEach((id, i) => {
+    const removed = game.locked.has(id) || game.closed.has(id);
+    const v = removed || turn.phase === 'idle' ? 0 : values[i];
+    dicesEl.children[i].className = `dice ${id}${v ? ` d${v}` : ''}${removed ? ' removed' : ''}`;
+  });
 
-function doNext() {
-  if (turn.phase === 'white') {
-    turn.skipWhite();
-    render();
-  } else if (turn.phase === 'colored' || turn.phase === 'done') {
-    endTurn();
-  }
-}
-
-function onCellClick(color, value, el) {
-  if (game.over) return;
-  if (turn.phase === 'idle') {
-    if (game.cross(color, value)) render();
-    else shake(el);
-    return;
-  }
-  if (turn.phase === 'white' && value === turn.whiteValue() && turn.crossWhite(game, color)) {
-    render();
-    return;
-  }
-  if (turn.phase === 'colored' && turn.crossColored(game, color, value)) {
-    endTurn();
-    return;
-  }
-  shake(el);
-}
-
-function onLockClick(color, el) {
-  if (game.over) return;
-  armUndo('lock', color);
-  if (!game.markLock(color)) {
-    overUndo = null;
-    shake(el);
-    return;
-  }
-  if (game.over) {
-    turn.phase = 'idle';
-    endGame();
-    return;
-  }
-  overUndo = null;
-  render();
-}
-
-function onCellToggle(color, value, el) {
-  const i = game.indexOf(color, value);
-  const ok = game.isCrossed(color, i) ? game.uncross(color, value) : game.cross(color, value);
-  if (ok) {
-    notifyGameOver();
-    render();
-  } else {
-    shake(el);
-  }
-}
-
-function onLockToggle(color, el) {
-  let ok;
-  if (game.locked.has(color)) {
-    ok = game.unmarkLock(color);
-  } else {
-    armUndo('lock', color);
-    ok = game.markLock(color);
-  }
-  if (ok) {
-    notifyGameOver();
-    render();
-  } else {
-    overUndo = null;
-    shake(el);
-  }
-}
-
-function onPenaltyClick(el) {
-  const i = Number(el.dataset.penalty);
-  let ok;
-  if (i === game.penalties) {
-    armUndo('penalty');
-    ok = game.addPenalty();
-  } else if (i === game.penalties - 1) ok = game.removePenalty();
-  else ok = false;
-  if (ok) {
-    notifyGameOver();
-    render();
-  } else {
-    overUndo = null;
-    shake(el);
-  }
-}
-
-function onClosedToggle(color, el) {
-  if (mode === 'dice' && game.over) {
-    el.checked = game.closed.has(color); // the browser already flipped it
-    return;
-  }
-  armUndo('closed', color);
-  if (!game.toggleClosed(color)) {
-    overUndo = null;
-    el.checked = game.closed.has(color);
-    shake(el);
-    return;
-  }
-  if (game.over && mode === 'dice') {
-    turn.phase = 'idle';
-    endGame();
-    return;
-  }
-  notifyGameOver();
-  render();
+  statusEl.textContent = notice || statusText();
+  notice = null;
+  rollBtn.hidden = !dice;
+  rollBtn.disabled = game.over || turn.phase !== 'idle';
+  nextBtn.hidden = !dice || turn.phase === 'idle';
+  nextBtn.textContent = t(turn.phase === 'white' ? 'skipWhite' : 'endTurnBtn');
 }
 
 function shake(el) {
   el.classList.remove('shake');
-  void el.offsetWidth;
+  void el.offsetWidth; // restart the animation
   el.classList.add('shake');
 }
+
+// Runs a move: a refused one shakes el, a done one redraws and reports a game end.
+// undo reverses the move if it ends the game and the player picks Undo.
+function act(el, move, undo) {
+  overUndo = undo && { undo, turn: { ...turn } };
+  if (!move()) {
+    overUndo = null;
+    shake(el);
+    return false;
+  }
+  if (game.over && mode === 'dice') turn.phase = 'idle';
+  notifyGameOver();
+  render();
+  return true;
+}
+
+const endTurn = () => act(null, () => (notice = t(turn.finish(game) ? 'noCross' : 'turnEnded')), () => game.removePenalty());
 
 function notifyGameOver() {
   if (!game.over) {
@@ -439,39 +186,19 @@ function notifyGameOver() {
   if (seenOver) return;
   seenOver = true;
   prevBest = store.get(HS_KEY);
-  const s = game.score();
-  const best = Math.max(Number(store.get(HS_KEY) || 0), s.total);
+  const { total } = game.score();
+  const best = Math.max(Number(prevBest || 0), total);
   store.set(HS_KEY, String(best));
-  const name = (store.get(NAME_KEY) || '').trim();
+  const name = (store.get('qwixx_name') || '').trim();
   const who = name ? `${name}: ` : '';
-  notice = t('endScore', who, s.total, best);
-  showDialog(t('gameOverTitle'), t('finalScore', who, s.total, best), Boolean(overUndo));
-}
-
-function endGame() {
-  notifyGameOver();
-  render();
-}
-
-function undoGameOver() {
-  if (!game.over || !overUndo) return;
-  const u = overUndo;
-  overUndo = null;
-  if (u.kind === 'lock' && game.locked.has(u.color)) game.unmarkLock(u.color);
-  else if (u.kind === 'closed' && game.closed.has(u.color)) game.toggleClosed(u.color);
-  else if (u.kind === 'penalty' && game.penalties > 0) game.removePenalty();
-  Object.assign(turn, u.turn);
-  store.set(HS_KEY, prevBest ?? '0');
-  seenOver = false;
-  notice = t('moveUndone');
-  overlay.hidden = true;
-  render();
+  notice = t('endScore', who, total, best);
+  showDialog(t('gameOverTitle'), t('finalScore', who, total, best), Boolean(overUndo));
 }
 
 function showDialog(title, body, showUndo = false) {
-  dialogTitle.textContent = title;
-  dialogBody.textContent = body;
-  dialogUndo.hidden = !showUndo;
+  $('#dialogTitle').textContent = title;
+  $('#dialogBody').textContent = body;
+  $('#dialogUndo').hidden = !showUndo;
   overlay.hidden = false;
 }
 
@@ -480,58 +207,78 @@ function newGame() {
   turn = new Turn();
   overUndo = null;
   seenOver = false;
-  notice = null;
   overlay.hidden = true;
   render();
 }
 
 board.addEventListener('click', (e) => {
-  const check = e.target.closest('input[data-closed]');
-  if (check) {
-    onClosedToggle(check.dataset.closed, check);
-    return;
-  }
-  const el = e.target.closest('.field, .failure');
+  const el = e.target.closest('input, .field, .failure');
   if (!el) return;
-  if (mode === 'paper') {
-    if (el.dataset.penalty !== undefined) onPenaltyClick(el);
-    else if (el.dataset.lock) onLockToggle(el.dataset.color, el);
-    else onCellToggle(el.dataset.color, Number(el.dataset.value), el);
-    return;
+  const color = el.closest('[data-color]')?.dataset.color;
+  const dice = mode === 'dice';
+  if (el.tagName === 'INPUT') {
+    // the browser already flipped the box, so put it back when the toggle is refused
+    if (dice && game.over) el.checked = game.closed.has(color);
+    else if (!act(el, () => game.toggleClosed(color), () => game.toggleClosed(color))) el.checked = game.closed.has(color);
+  } else if (el.classList.contains('failure')) {
+    const i = [...$$('.failure')].indexOf(el);
+    if (dice) return;
+    if (i === game.penalties) act(el, () => game.addPenalty(), () => game.removePenalty());
+    else act(el, () => i === game.penalties - 1 && game.removePenalty());
+  } else if (el.classList.contains('lock-field')) {
+    if (dice && game.over) return;
+    if (!dice && game.locked.has(color)) act(el, () => game.unmarkLock(color));
+    else act(el, () => game.markLock(color), () => game.unmarkLock(color));
+  } else {
+    const value = Number(el.dataset.value);
+    if (!dice) act(el, () => game.uncross(color, value) || game.cross(color, value));
+    else if (game.over) return;
+    else if (turn.phase !== 'colored') {
+      act(el, () => (turn.phase === 'idle' ? game.cross(color, value) : value === turn.whiteValue() && turn.crossWhite(game, color)));
+    } else if (turn.crossColored(game, color, value)) endTurn();
+    else shake(el);
   }
-  if (el.dataset.penalty !== undefined) return;
-  const color = el.dataset.color;
-  if (el.dataset.lock) onLockClick(color, el);
-  else onCellClick(color, Number(el.dataset.value), el);
 });
 
-dicesEl.addEventListener('click', doRoll);
-rollBtn.addEventListener('click', doRoll);
-nextBtn.addEventListener('click', doNext);
-newBtn.addEventListener('click', newGame);
-modeToggle.addEventListener('click', (e) => {
-  const btn = e.target.closest('.mode-btn');
-  if (!btn || btn.dataset.mode === mode) return;
-  mode = btn.dataset.mode;
-  store.set(MODE_KEY, mode);
-  notice = null;
+rollBtn.onclick = dicesEl.onclick = () => {
+  if (game.over || turn.phase !== 'idle') return;
+  turn.roll();
   render();
-});
-nameInput.addEventListener('input', () => store.set(NAME_KEY, nameInput.value));
-highscoreBtn.addEventListener('click', () => {
-  showDialog(t('highscoreTitle'), t('bestScore', store.get(HS_KEY) || 0));
-});
-langBtn.addEventListener('click', () => {
+};
+nextBtn.onclick = () => {
+  if (turn.phase === 'white') {
+    turn.skipWhite();
+    render();
+  } else if (turn.phase !== 'idle') endTurn();
+};
+for (const btn of $$('.mode-btn')) {
+  btn.onclick = () => {
+    if (btn.dataset.mode === mode) return;
+    mode = btn.dataset.mode;
+    store.set('qwixx_mode', mode);
+    render();
+  };
+}
+$('#langBtn').onclick = () => {
   lang = lang === 'en' ? 'de' : 'en';
-  store.set(LANG_KEY, lang);
-  notice = null;
+  store.set('qwixx_lang', lang);
   render();
-});
-dialogOk.addEventListener('click', () => { overlay.hidden = true; });
-dialogUndo.addEventListener('click', undoGameOver);
-dialogNew.addEventListener('click', newGame);
+};
+nameInput.oninput = () => store.set('qwixx_name', nameInput.value);
+$('#highscoreBtn').onclick = () => showDialog(t('highscoreTitle'), t('bestScore', store.get(HS_KEY) || 0));
+$('#dialogOk').onclick = () => { overlay.hidden = true; };
+$('#dialogUndo').onclick = () => {
+  if (!game.over || !overUndo) return;
+  overUndo.undo();
+  Object.assign(turn, overUndo.turn);
+  overUndo = null;
+  store.set(HS_KEY, prevBest ?? '0');
+  seenOver = false;
+  notice = t('moveUndone');
+  overlay.hidden = true;
+  render();
+};
+$('#newBtn').onclick = $('#dialogNew').onclick = newGame;
 
-nameInput.value = store.get(NAME_KEY) || '';
-buildBoard();
-buildDice();
+nameInput.value = store.get('qwixx_name') || '';
 newGame();

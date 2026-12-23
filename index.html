@@ -10,18 +10,18 @@
 <body>
   <div class="wrapper">
     <header class="topbar">
-      <input class="name-input" id="name" type="text" maxlength="20" placeholder="Your name (optional)" autocomplete="off">
-      <div class="mode-toggle" id="modeToggle">
-        <button class="btn mode-btn" data-mode="paper">Paper</button>
-        <button class="btn mode-btn" data-mode="dice">Dice</button>
+      <input class="name-input" id="name" type="text" maxlength="20" autocomplete="off">
+      <div class="mode-toggle">
+        <button class="btn mode-btn" data-mode="paper" data-t="modePaper"></button>
+        <button class="btn mode-btn" data-mode="dice" data-t="modeDice"></button>
       </div>
-      <button class="btn lang-btn" id="langBtn" title="Language"></button>
+      <button class="btn lang-btn" id="langBtn" data-t="langBtn" data-title="switchLang"></button>
     </header>
     <div class="controlbar">
-      <div class="status" id="status">Tap the dice (or Roll) to start.</div>
+      <div class="status" id="status"></div>
       <div class="actions">
-        <button class="btn" id="rollBtn">Roll</button>
-        <button class="btn" id="nextBtn" hidden>Next</button>
+        <button class="btn" id="rollBtn" data-t="roll"></button>
+        <button class="btn" id="nextBtn" hidden></button>
       </div>
     </div>
 
@@ -30,10 +30,10 @@
     <div class="dices" id="dices" title="Roll the dice"></div>
 
     <footer class="footer">
-      <button class="iconbtn" id="highscoreBtn" title="Highscore">
+      <button class="iconbtn" id="highscoreBtn" data-title="highscoreTitle">
         <img src="img/highscore.svg" alt="Highscore">
       </button>
-      <button class="iconbtn" id="newBtn" title="New game">
+      <button class="iconbtn" id="newBtn" data-title="newGame">
         <img src="img/restart.svg" alt="New game">
       </button>
     </footer>
@@ -41,11 +41,11 @@
 
   <div class="overlay" id="overlay" hidden>
     <div class="dialog">
-      <h2 id="dialogTitle">Game over</h2>
+      <h2 id="dialogTitle" data-t="gameOverTitle"></h2>
       <p id="dialogBody"></p>
-      <button class="btn" id="dialogOk">OK</button>
-      <button class="btn" id="dialogUndo" hidden>Undo</button>
-      <button class="btn" id="dialogNew">New game</button>
+      <button class="btn" id="dialogOk" data-t="ok"></button>
+      <button class="btn" id="dialogUndo" data-t="undo" hidden></button>
+      <button class="btn" id="dialogNew" data-t="newGame"></button>
     </div>
   </div>
 
