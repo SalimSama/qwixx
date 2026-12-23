@@ -178,7 +178,6 @@ const endTurn = () => act(null, () => (notice = t(turn.finish(game) ? 'noCross' 
 
 function notifyGameOver() {
   if (!game.over) {
-    if (seenOver) store.set(HS_KEY, prevBest ?? '0'); // the end was undone, so its score doesn't count
     overUndo = null;
     seenOver = false;
     return;
